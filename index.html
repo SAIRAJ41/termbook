@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Termbook Student Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,700;112,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working student's desk tool, brisk and clear.
+   IDEA: an exam answer booklet: ink-blue cover band, ruled white pages, red margin for warnings.
+   PICTURE: the live Today page (classes with hanging times, countdown, alerts) is the first screen.
+   COLOUR+TYPE: ink blue dominant, paper white, margin red accent; Archivo wide headings, Inter body.
+   LAYOUT: blue band with tabs, then one view at a time; two columns above 860px, stacked below. */
+/* palette from the photo, same in light and dark: Clotted Cream #D3C7B3 60% (page ground), Spruce Velvet #1B412F 30% (band, buttons, numbers), Heirloom Tomato #EE4129 10% (accent, warnings) */
+:root{color-scheme:light;--bg:#d3c7b3;--card:#e8e1d4;--field:#f5f0e7;--ink:#14271e;--mut:#4f4b3f;--line:#cbbea7;--blue:#1b412f;--band:#1b412f;--cream:#f3ede2;--red:#ee4129;--redt:#c2361f;--ok:#2f6b4f;--hi:#f6cdbf}
+:root[data-theme]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;font-stretch:112%;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px);font-weight:800}h2{font-size:22px;font-weight:800}h3{font-size:17px;font-weight:700}
+.num,time,.money{font-variant-numeric:tabular-nums;white-space:nowrap}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{background:var(--band);color:var(--cream);padding:18px max(5vw,16px) 0}
+.tb{display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:1240px;margin:0 auto}
+.brand{font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:22px;margin-right:auto}
+.brand small{font:500 14px Inter,sans-serif;opacity:.8;margin-left:8px}
+.sync{font-size:13px;background:rgba(211,199,179,.18);padding:4px 10px;border-radius:99px}
+.tabs{display:flex;gap:2px;overflow-x:auto;max-width:1240px;margin:12px auto 0;scrollbar-width:none}
+.tabs a{flex:none;color:var(--cream);text-decoration:none;padding:10px 14px;min-height:44px;border-radius:10px 10px 0 0;opacity:.82;font-weight:500}
+.tabs a:hover{opacity:1}.tabs a.on{background:var(--bg);color:var(--ink);opacity:1;font-weight:700}
+</style>
+<header class="top"><div class="tb"><div class="brand">Termbook<small id="semlbl"></small></div><span class="sync" id="sync">Saved on this device</span></div>
+<nav class="tabs" id="tabs"></nav></header>
+
+<style>
+main{padding:clamp(20px,3vw,40px) max(5vw,16px) 64px;max-width:1240px;margin:0 auto;box-sizing:content-box}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.sub{color:var(--mut);margin:6px 0 0}
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border-radius:14px;padding:18px;margin-bottom:18px}
+.card>h3{margin-bottom:12px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card>h3 a,.lnk{font:500 14px Inter,sans-serif;color:var(--blue);background:none;border:0;padding:6px 4px;cursor:pointer;text-decoration:none}
+.btn{background:var(--blue);color:var(--cream);border:0;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn.red{background:var(--red)}.btn.sm{padding:6px 12px;min-height:38px;font-size:14px}
+.frm{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.frm label{display:grid;gap:3px;font-size:13px;color:var(--mut);flex:1 1 140px}
+.frm label.w{flex:2 1 220px}.frm label.n{flex:0 1 96px}
+input,select,textarea{background:var(--field);border:1.5px solid #bfb198;border-radius:10px;padding:9px 11px;min-height:44px;width:100%}
+textarea{resize:vertical;min-height:110px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.grow{flex:1}.meta{color:var(--mut);font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.tag{font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--line);white-space:nowrap}
+.tag.bad,.tag.a{background:var(--red);color:#fff}.tag.ok,.tag.p{background:var(--ok);color:#fff}.tag.warn{background:var(--hi);color:var(--ink)}
+.x{background:none;border:0;color:var(--mut);cursor:pointer;min-width:40px;min-height:40px;border-radius:8px;font-size:18px}
+.x:hover{color:var(--redt);background:var(--line)}
+.chk{width:24px;height:24px;min-height:0;accent-color:var(--blue);flex:none;cursor:pointer}
+.done .grow b{text-decoration:line-through;color:var(--mut)}
+.empty{color:var(--mut);padding:10px 0}
+.banner{background:var(--blue);color:var(--cream);border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px;font-size:15px}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.pills span{background:var(--card);padding:6px 12px;border-radius:99px;font-size:14px}
+.pills b{color:var(--blue)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chips button{border:1.5px solid var(--line);background:none;border-radius:99px;padding:6px 14px;min-height:38px;cursor:pointer}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* schedule: hanging times */
+.sched{list-style:none;margin:0;padding:0}
+.slot{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 0;border-top:2px solid var(--line)}
+.slot time{font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:26px;color:var(--blue)}
+.slotb{border-left:4px solid var(--c);padding-left:12px}.slotb b{display:block;font-size:18px}.slotb span{color:var(--mut);font-size:14px}
+.mk{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:560px){.slot{grid-template-columns:64px minmax(0,1fr)}.slot time{font-size:20px}.mk{grid-column:2;justify-content:flex-start}}
+.big{font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:clamp(44px,7vw,72px);line-height:1;color:var(--blue)}
+.big.r{color:var(--redt)}
+/* bars */
+.bar{position:relative;height:10px;background:var(--line);border-radius:99px;margin:8px 0}
+.bar>span{position:absolute;inset:0 auto 0 0;border-radius:99px;background:var(--blue)}
+.bar>em{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.arow{padding:14px 0;border-bottom:1px solid var(--line)}.arow:last-child{border-bottom:0}
+.ah,.af{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.ah b{flex:1}
+.pct{font-size:20px;font-family:Archivo,sans-serif;font-stretch:112%}.pct.bad{color:var(--redt)}
+.af span:first-child{flex:1;color:var(--mut);font-size:14px}.af .btns{display:flex;gap:6px}
+.hrow{display:grid;grid-template-columns:52px minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.hrow .bar{margin:0}.hrow .num{text-align:right}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.days .card{margin:0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:500;font-size:13px}
+td.r,th.r{text-align:right}
+.exams{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.exams .card{margin:0}
+.ring{position:relative;width:min(260px,70vw);aspect-ratio:1;margin:6px auto 14px}
+.ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ring .in{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .in .meta{max-width:58%;margin:6px auto 0;line-height:1.3}
+.ring .clk{font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:clamp(40px,10vw,56px);line-height:1}
+.ctr{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
+.notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.note{background:var(--card);border-radius:14px;padding:14px;border-top:5px solid var(--c)}
+.note input{font-weight:700;border:0;background:transparent;padding:4px 0}
+.note textarea{border:0;background:transparent;padding:4px 0;min-height:140px;line-height:1.6;background-image:repeating-linear-gradient(transparent 0 25px,var(--line) 25px 26px)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 12px 10px 18px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:9;max-width:calc(100vw - 32px);box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.toast.on{display:flex}.toast button{background:none;border:0;color:var(--bg);font-weight:700;text-decoration:underline;cursor:pointer;min-height:40px}
+</style>
+<main id="view"></main>
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tundo" data-a="undo">Undo</button></div>
+
+<script>
+{
+const KEY='termbook.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const daysTo=s=>Math.round((pd(s)-pd(today()))/864e5);
+const fmtD=s=>s?pd(s).toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'';
+const col=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#8a8fa3';
+const sel=(a,b)=>String(a)===String(b)?' selected':'';
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const GR=[['O',10],['A+',9],['A',8],['B+',7],['B',6],['C',5],['P',4],['F',0]];
+const CATS=['Food','Travel','Books & stationery','Recharge','Fees','Fun','Other'];
+const TABS=[['today','Today'],['timetable','Timetable'],['attendance','Attendance'],['tasks','Assignments'],['exams','Exams'],['marks','Marks & CGPA'],['study','Study timer'],['money','Expenses'],['notes','Notes & to-do'],['setup','Setup']];
+
+function blank(){return{v:1,updated:0,sample:false,profile:{name:'',sem:'',target:75,budget:3000,cur:'₹'},subjects:[],att:{},marked:{},tasks:[],tt:[],sems:[{id:uid(),name:'Semester 1',courses:[]}],tests:[],exams:[],study:[],timer:{mode:'focus',endAt:null,left:1500,len:25,brk:5,sid:''},exp:[],todos:[],notes:[]}}
+function fix(o){const b=blank();const r=Object.assign(b,o||{});r.profile=Object.assign(blank().profile,r.profile||{});r.timer=Object.assign(blank().timer,r.timer||{});
+  const OLD={'#2346c8':'#1b412f','#2f5b45':'#1b412f','#d1263a':'#ee4129','#18805a':'#c9971c','#e08a1e':'#8a6a48','#7b55e0':'#4f7f8f'};
+  if(r.sample)(r.subjects||[]).forEach(x=>{const n=OLD[String(x.color).toLowerCase()];if(n)x.color=n});return r}
+function seed(){
+  const S=blank();S.sample=true;S.profile.sem='Semester 5';
+  const sb=[['Computer Networks','CN','#1b412f'],['Database Management Systems','DBMS','#ee4129'],['Operating Systems','OS','#c9971c'],['Software Engineering','SE','#8a6a48'],['Theory of Computation','TOC','#4f7f8f']];
+  S.subjects=sb.map(([name,short,color])=>({id:short.toLowerCase(),name,short,color}));
+  S.att={cn:{a:22,t:26},dbms:{a:18,t:25},os:{a:20,t:24},se:{a:15,t:21},toc:{a:19,t:22}};
+  const T=(day,start,end,sid,kind,room)=>({id:uid(),day,start,end,sid,kind,room});
+  S.tt=[T(1,'09:00','10:00','cn','Lecture','LT-2'),T(1,'10:00','11:00','dbms','Lecture','LT-2'),T(1,'11:15','12:15','os','Lecture','LT-2'),T(1,'14:00','16:00','dbms','Lab','Lab 3'),
+  T(2,'09:00','10:00','toc','Lecture','LT-4'),T(2,'10:00','11:00','se','Lecture','LT-4'),T(2,'11:15','12:15','cn','Lecture','LT-4'),T(2,'14:00','16:00','cn','Lab','Net Lab'),
+  T(3,'09:00','10:00','os','Lecture','LT-2'),T(3,'10:00','11:00','dbms','Lecture','LT-2'),T(3,'11:15','12:15','toc','Lecture','LT-2'),T(3,'14:00','15:00','se','Tutorial','Room 204'),
+  T(4,'09:00','10:00','se','Lecture','LT-3'),T(4,'10:00','11:00','cn','Lecture','LT-3'),T(4,'11:15','12:15','dbms','Lecture','LT-3'),T(4,'14:00','16:00','os','Lab','Lab 1'),
+  T(5,'09:00','10:00','toc','Lecture','LT-2'),T(5,'10:00','11:00','os','Lecture','LT-2'),T(5,'11:15','12:15','se','Lecture','LT-2'),T(5,'14:00','15:00','cn','Tutorial','Room 204'),
+  T(6,'09:30','11:30','se','Lab','Lab 2'),T(6,'11:45','12:45','toc','Tutorial','Room 110')];
+  const K=(title,sid,kind,d,pri,done)=>({id:uid(),title,sid,kind,due:addDays(d),pri,done:!!done});
+  S.tasks=[K('SRS first draft','se','Assignment',-1,'High'),K('Lab 7 write-up: socket programming','cn','Lab',1,'Medium'),K('Mini project report and ER diagram','dbms','Project',2,'High'),K('Assignment 3: scheduling algorithms','os','Assignment',5,'Medium'),K('Problem set 4: pushdown automata','toc','Assignment',8,'Low'),K('Assignment 2: subnetting','cn','Assignment',-6,'Medium',1)];
+  const E=(sid,name,d,time,topics,nd)=>({id:uid(),sid,name,date:addDays(d),time,topics:topics.map((t,i)=>({t,done:i<nd}))});
+  S.exams=[E('cn','End-sem: Computer Networks',12,'10:00',['Physical layer','Data link and MAC','Network layer and IP','Transport: TCP/UDP','Application layer'],2),E('dbms','End-sem: DBMS',15,'10:00',['ER model','Relational algebra','SQL','Normalisation','Transactions'],3),E('os','End-sem: Operating Systems',18,'10:00',['Processes','Scheduling','Synchronisation','Deadlocks','Memory'],1),E('se','End-sem: Software Engineering',21,'10:00',['SDLC models','Requirements','Design','Testing'],0),E('toc','End-sem: TOC',24,'10:00',['DFA/NFA','Regular expressions','CFG','PDA','Turing machines'],1)];
+  const C=(name,cr,gp)=>({id:uid(),name,cr,gp});
+  S.sems=[{id:uid(),name:'Semester 1',courses:[C('Engineering Maths I',4,9),C('Engineering Physics',4,8),C('Programming in C',3,9),C('Basic Electrical Engg',3,7),C('Workshop',2,10)]},
+  {id:uid(),name:'Semester 2',courses:[C('Engineering Maths II',4,8),C('Engineering Chemistry',4,7),C('Data Structures',4,9),C('Digital Logic',3,8),C('Communication Skills',2,9)]},
+  {id:uid(),name:'Semester 3',courses:[C('Engineering Maths III',4,8),C('OOP with Java',4,9),C('Computer Organisation',3,8),C('Discrete Maths',4,7)]},
+  {id:uid(),name:'Semester 4',courses:[C('Design and Analysis of Algorithms',4,8),C('Microprocessors',3,7),C('Probability and Statistics',4,8),C('Web Technologies',3,10)]},
+  {id:uid(),name:'Semester 5',courses:[]}];
+  S.tests=[['cn',17],['dbms',14],['os',16],['se',13],['toc',15]].map(([sid,g])=>({id:uid(),sid,name:'Internal test 1',got:g,max:20}));
+  const mins=[50,75,0,100,40,90,25],subs=['dbms','cn','os','dbms','toc','cn','os'];
+  S.study=mins.map((m,i)=>({id:uid(),date:addDays(i-6),min:m,sid:subs[i]})).filter(x=>x.min);
+  const dn=new Date().getDate();
+  S.exp=[[0,60,'Food','Canteen lunch'],[0,20,'Travel','Bus pass top-up'],[1,239,'Recharge','Mobile plan'],[1,45,'Food','Chai and samosa'],[2,180,'Books & stationery','Lab journal and pens'],[3,350,'Fun','Movie with friends'],[4,90,'Travel','Auto to station']].filter(x=>x[0]<dn).map(([o,amt,cat,note])=>({id:uid(),date:addDays(-o),amt,cat,note}));
+  S.todos=[{id:uid(),text:'Print DBMS lab journal',done:false},{id:uid(),text:'Return library book',done:false},{id:uid(),text:'Email SE guide about SRS feedback',done:true},{id:uid(),text:'Buy blue pens',done:false}];
+  S.notes=[{id:uid(),sid:'cn',title:'Subnetting shortcut',body:'Block size = 256 − mask octet.\nHosts per subnet = 2^h − 2.\n/26 → 64 block, 62 hosts.',upd:Date.now()},
+  {id:uid(),sid:'dbms',title:'Normal forms, one line each',body:'1NF: atomic values.\n2NF: no partial dependency.\n3NF: no transitive dependency.\nBCNF: every determinant is a key.',upd:Date.now()},
+  {id:uid(),sid:'os',title:"Banker's algorithm",body:'Need = Max − Allocation.\nFind a process with Need ≤ Work, add its Allocation to Work, repeat.\nAll finish → safe state.',upd:Date.now()}];
+  S.timer.sid='dbms';
+  return S;
+}
+
+let S;try{const raw=localStorage.getItem(KEY);S=raw?fix(JSON.parse(raw)):seed()}catch(e){S=seed()}
+let cur='today',ed={},tf='pending',semSel=null,em=today().slice(0,7),nq='',nsub='',undoSnap=null,editAtt=null;
+
+/* ---------- saving: this device always, Claude account when available ---------- */
+let ref=null,cloudOn=false,writing=false,pending=false,wt=null;
+const setSync=t=>{$('#sync').textContent=t};
+function localSave(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function cloudSave(){if(!cloudOn)return;clearTimeout(wt);wt=setTimeout(flush,1200)}
+async function flush(){
+  if(!cloudOn)return;if(writing){pending=true;return}writing=true;
+  try{await ref.set({json:JSON.stringify(S),updated:S.updated});setSync('Synced to your account')}
+  catch(e){const c=e&&e.code;if(['invalid_argument','not_granted','revoked','capability_disabled','capability_removed'].includes(c)){cloudOn=false;setSync('Saved on this device')}else if(c==='quota_exceeded'){setSync('Account storage full, saved on this device')}else setSync('Sync paused, saved on this device')}
+  writing=false;if(pending){pending=false;flush()}
+}
+function commit(){S.updated=Date.now();localSave();cloudSave();render()}
+function checkpoint(){undoSnap=JSON.stringify(S)}
+let tt0;function toast(m,undo){$('#tmsg').textContent=m;$('#tundo').style.display=undo?'':'none';$('#toast').classList.add('on');clearTimeout(tt0);tt0=setTimeout(()=>$('#toast').classList.remove('on'),undo?6000:3500)}
+
+/* ---------- helpers ---------- */
+const sub=id=>S.subjects.find(x=>x.id===id)||{name:'General',short:'Gen',color:'#8a8fa3'};
+const subOpts=v=>'<option value="">General</option>'+S.subjects.map(s=>`<option value="${esc(s.id)}"${sel(s.id,v)}>${esc(s.name)}</option>`).join('');
+const money=n=>esc(S.profile.cur)+Math.round(+n||0).toLocaleString('en-IN');
+const byStart=(a,b)=>a.start.localeCompare(b.start);
+function tgt(){return Math.min(95,Math.max(50,+S.profile.target||75))}
+function attInfo(sid){const r=S.att[sid]||{a:0,t:0},a=+r.a||0,t=+r.t||0,T=tgt()/100,pct=t?a/t*100:100;let msg,ok=pct>=tgt();
+  if(!t)msg='No classes marked yet';else if(ok){const k=Math.floor(a/T-t);msg=k>0?`You can miss ${k} more and stay at ${tgt()}%`:'Right at the line, attend the next one'}
+  else{const k=Math.ceil((T*t-a)/(1-T));msg=`Attend the next ${k} in a row to reach ${tgt()}%`}return{a,t,pct,msg,ok}}
+function dueLbl(s){const n=daysTo(s);return n<0?[`${-n}d overdue`,'bad']:n===0?['Due today','warn']:n===1?['Tomorrow','warn']:[`In ${n} days`,'']}
+function minsOn(d){return S.study.filter(x=>x.date===d).reduce((a,b)=>a+(+b.min||0),0)}
+const hm=m=>m>=60?`${Math.floor(m/60)}h ${m%60}m`:`${m}m`;
+function sgpa(sem){let c=0,p=0;sem.courses.forEach(x=>{c+=+x.cr;p+=x.cr*x.gp});return c?p/c:null}
+function cgpa(){let c=0,p=0;S.sems.forEach(s=>s.courses.forEach(x=>{c+=+x.cr;p+=x.cr*x.gp}));return c?p/c:null}
+const sample=()=>S.sample?`<div class="banner"><span class="grow">This is sample data so you can see how everything works. Clear it when you're ready to add your own.</span><button class="btn sm" style="background:var(--bg);color:var(--ink)" data-a="fresh">Start fresh</button></div>`:'';
+
+/* ---------- views ---------- */
+function vToday(){
+  const d=new Date(),dow=d.getDay(),t=today();
+  const cls=S.tt.filter(x=>+x.day===dow).sort(byStart);
+  const low=S.subjects.map(s=>({s,i:attInfo(s.id)})).filter(o=>o.i.t&&!o.i.ok);
+  const due=S.tasks.filter(x=>!x.done).sort((a,b)=>a.due.localeCompare(b.due));
+  const soon=due.filter(x=>daysTo(x.due)<=3);
+  const ex=S.exams.filter(e=>daysTo(e.date)>=0).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  const mins=minsOn(t);
+  let next='';if(!cls.length){for(let k=1;k<=7;k++){const dd=(dow+k)%7,l=S.tt.filter(x=>+x.day===dd).sort(byStart);if(l.length){next=`Next class: ${DAYS[dd]} ${l[0].start}, ${sub(l[0].sid).name}.`;break}}}
+  const slots=cls.map(c=>{const s=sub(c.sid),m=S.marked[t+'|'+c.id];return `<li class="slot"><time>${esc(c.start)}</time><div class="slotb" style="--c:${col(s.color)}"><b>${esc(s.name)}</b><span>${esc(c.kind)}${c.room?' · '+esc(c.room):''} · until ${esc(c.end)}</span></div><div class="mk">${m?`<span class="tag ${m}">${m==='p'?'Present':'Absent'}</span><button class="lnk" data-a="unmark" data-id="${c.id}">Undo</button>`:`<button class="btn sm" data-a="mark" data-p="p" data-id="${c.id}">Present</button><button class="btn sm ghost" data-a="mark" data-p="a" data-id="${c.id}">Absent</button>`}</div></li>`}).join('');
+  return `${sample()}<div class="head"><div><h1>${DAYS[dow]}, ${d.toLocaleDateString('en-IN',{day:'numeric',month:'long'})}</h1>
+  <div class="pills"><span><b>${cls.length}</b> classes today</span><span><b>${soon.length}</b> due in 3 days</span><span><b>${low.length}</b> below ${tgt()}% attendance</span><span><b>${hm(mins)}</b> studied today</span></div></div></div>
+  <div class="two"><div><div class="card"><h3>Today's classes <a href="#timetable">Edit timetable</a></h3>${cls.length?`<ul class="sched">${slots}</ul>`:`<p class="empty">No classes today. ${esc(next)}</p>`}<p class="meta" style="margin:10px 0 0">Marking Present or Absent here updates your attendance.</p></div>
+  <div class="card"><h3>Due soon <a href="#tasks">All assignments</a></h3>${due.length?`<ul class="list">${due.slice(0,5).map(taskLi).join('')}</ul>`:'<p class="empty">Nothing pending. Nice.</p>'}</div></div>
+  <div>${ex?`<div class="card"><h3>Next exam <a href="#exams">All exams</a></h3><div style="display:flex;gap:16px;align-items:center"><div class="big ${daysTo(ex.date)<=3?'r':''}">${daysTo(ex.date)}</div><div><b>${daysTo(ex.date)===1?'day':'days'} to ${esc(ex.name)}</b><div class="meta">${fmtD(ex.date)} · ${esc(ex.time||'')} · ${ex.topics.filter(x=>x.done).length}/${ex.topics.length} topics revised</div></div></div></div>`:''}
+  <div class="card"><h3>Attendance alerts <a href="#attendance">Details</a></h3>${low.length?low.map(o=>`<div class="arow" style="padding:8px 0"><div class="ah"><span class="dot" style="background:${col(o.s.color)}"></span><b>${esc(o.s.name)}</b><strong class="pct bad">${o.i.pct.toFixed(1)}%</strong></div><div class="meta">${esc(o.i.msg)}</div></div>`).join(''):`<p class="empty">Every subject is at or above ${tgt()}%.</p>`}</div>
+  <div class="card"><h3>To-do <a href="#notes">All</a></h3><form class="frm" data-f="todo"><label class="w"><input name="text" placeholder="Add a quick task" required aria-label="New to-do"></label><button class="btn">Add</button></form><ul class="list">${S.todos.filter(x=>!x.done).slice(0,5).map(todoLi).join('')}</ul></div>
+  <div class="card"><h3>Study today <a href="#study">Open timer</a></h3><div class="big" style="font-size:44px">${hm(mins)}</div><div class="meta">${hm(weekMins())} this week · ${streak()} day streak</div></div></div></div>`;
+}
+function taskLi(x){const s=sub(x.sid),[l,c]=dueLbl(x.due);return `<li class="${x.done?'done':''}"><input type="checkbox" class="chk" data-a="tdone" data-id="${x.id}" ${x.done?'checked':''} aria-label="Mark done"><span class="dot" style="background:${col(s.color)}"></span><div class="grow"><b>${esc(x.title)}</b><div class="meta">${esc(s.short)} · ${esc(x.kind)} · ${fmtD(x.due)} · ${esc(x.pri)} priority</div></div>${x.done?'<span class="tag ok">Done</span>':`<span class="tag ${c}">${l}</span>`}</li>`}
+function todoLi(x){return `<li class="${x.done?'done':''}"><input type="checkbox" class="chk" data-a="todo" data-id="${x.id}" ${x.done?'checked':''} aria-label="Done"><div class="grow"><b>${esc(x.text)}</b></div><button class="x" data-a="deltodo" data-id="${x.id}" aria-label="Delete">×</button></li>`}
+
+function vTimetable(){
+  const e=S.tt.find(x=>x.id===ed.tt)||{day:new Date().getDay()||1,start:'09:00',end:'10:00',kind:'Lecture'};
+  const used=[1,2,3,4,5,6,0].filter(d=>d!==0||S.tt.some(x=>+x.day===0));
+  return `${sample()}<div class="head"><div><h1>Timetable</h1><p class="sub">Your weekly classes and labs. Today's slots show up on the Today page.</p></div></div>
+  <div class="card"><h3>${ed.tt?'Edit class':'Add a class'}</h3><form class="frm" data-f="tt">
+  <label>Day<select name="day">${[1,2,3,4,5,6,0].map(d=>`<option value="${d}"${sel(d,e.day)}>${DAYS[d]}</option>`).join('')}</select></label>
+  <label class="n">Start<input type="time" name="start" value="${esc(e.start)}" required></label><label class="n">End<input type="time" name="end" value="${esc(e.end)}" required></label>
+  <label class="w">Subject<select name="sid">${subOpts(e.sid)}</select></label>
+  <label>Type<select name="kind">${['Lecture','Lab','Tutorial','Other'].map(k=>`<option${sel(k,e.kind)}>${k}</option>`).join('')}</select></label>
+  <label>Room<input name="room" value="${esc(e.room||'')}" placeholder="e.g. LT-2"></label>
+  <button class="btn">${ed.tt?'Save':'Add'}</button>${ed.tt?'<button type="button" class="btn ghost" data-a="cancel" data-k="tt">Cancel</button>':''}</form></div>
+  <div class="days">${used.map(d=>{const l=S.tt.filter(x=>+x.day===d).sort(byStart);return `<div class="card"><h3>${DAYS[d]}${d===new Date().getDay()?' <span class="tag warn">Today</span>':''}</h3>${l.length?`<ul class="list">${l.map(x=>{const s=sub(x.sid);return `<li><time class="meta" style="width:94px">${esc(x.start)}–${esc(x.end)}</time><span class="dot" style="background:${col(s.color)}"></span><div class="grow"><b>${esc(s.short)}</b> <span class="meta">${esc(x.kind)}${x.room?' · '+esc(x.room):''}</span></div><button class="x" data-a="edit" data-k="tt" data-id="${x.id}" aria-label="Edit">✎</button><button class="x" data-a="del" data-k="tt" data-id="${x.id}" aria-label="Delete">×</button></li>`}).join('')}</ul>`:'<p class="empty">Free day</p>'}</div>`}).join('')}</div>`;
+}
+
+function vAttendance(){
+  let A=0,T=0;S.subjects.forEach(s=>{const r=S.att[s.id]||{};A+=+r.a||0;T+=+r.t||0});
+  const ov=T?A/T*100:0;
+  return `${sample()}<div class="head"><div><h1>Attendance</h1><p class="sub">Target ${tgt()}% (change it in Setup). Tap Present or Absent after each class.</p></div><div style="text-align:right"><div class="big ${T&&ov<tgt()?'r':''}">${T?ov.toFixed(1):'–'}%</div><div class="meta">overall, ${A} of ${T} classes</div></div></div>
+  <div class="card">${S.subjects.length?S.subjects.map(s=>{const i=attInfo(s.id);return `<div class="arow"><div class="ah"><span class="dot" style="background:${col(s.color)}"></span><b>${esc(s.name)}</b><span class="num meta">${i.a}/${i.t}</span><strong class="pct ${i.ok?'':'bad'}">${i.t?i.pct.toFixed(1)+'%':'–'}</strong></div>
+  <div class="bar"><span style="width:${Math.min(100,i.t?i.pct:0)}%;background:${i.ok?col(s.color):'var(--red)'}"></span><em style="left:${tgt()}%"></em></div>
+  <div class="af"><span>${esc(i.msg)}</span><span class="btns"><button class="btn sm" data-a="att" data-p="p" data-id="${esc(s.id)}">Present</button><button class="btn sm ghost" data-a="att" data-p="a" data-id="${esc(s.id)}">Absent</button><button class="lnk" data-a="attedit" data-id="${esc(s.id)}">Edit</button></span></div>
+  ${editAtt===s.id?`<form class="frm" data-f="attedit" style="margin-top:10px"><input type="hidden" name="id" value="${esc(s.id)}"><label class="n">Attended<input type="number" min="0" name="a" value="${i.a}" required></label><label class="n">Total<input type="number" min="0" name="t" value="${i.t}" required></label><button class="btn sm">Save</button></form>`:''}</div>`}).join(''):'<p class="empty">Add your subjects in Setup first.</p>'}</div>`;
+}
+
+function vTasks(){
+  const e=S.tasks.find(x=>x.id===ed.task)||{due:addDays(3),pri:'Medium',kind:'Assignment'};
+  let l=S.tasks.slice().sort((a,b)=>a.due.localeCompare(b.due));if(tf==='pending')l=l.filter(x=>!x.done);if(tf==='done')l=l.filter(x=>x.done).reverse();
+  return `${sample()}<div class="head"><div><h1>Assignments</h1><p class="sub">Assignments, lab write-ups and projects, sorted by due date.</p></div></div>
+  <div class="card"><h3>${ed.task?'Edit':'Add work'}</h3><form class="frm" data-f="task"><label class="w">Title<input name="title" value="${esc(e.title||'')}" required placeholder="e.g. Lab 8 write-up"></label>
+  <label>Subject<select name="sid">${subOpts(e.sid)}</select></label><label>Type<select name="kind">${['Assignment','Lab','Project','Presentation','Other'].map(k=>`<option${sel(k,e.kind)}>${k}</option>`).join('')}</select></label>
+  <label>Due<input type="date" name="due" value="${esc(e.due)}" required></label><label class="n">Priority<select name="pri">${['High','Medium','Low'].map(k=>`<option${sel(k,e.pri)}>${k}</option>`).join('')}</select></label>
+  <button class="btn">${ed.task?'Save':'Add'}</button>${ed.task?'<button type="button" class="btn ghost" data-a="cancel" data-k="task">Cancel</button>':''}</form></div>
+  <div class="chips">${[['pending','Pending'],['done','Done'],['all','All']].map(([k,n])=>`<button class="${tf===k?'on':''}" data-a="tf" data-id="${k}">${n} (${k==='all'?S.tasks.length:S.tasks.filter(x=>k==='done'?x.done:!x.done).length})</button>`).join('')}</div>
+  <div class="card">${l.length?`<ul class="list">${l.map(x=>taskLi(x).replace('</li>',`<button class="x" data-a="edit" data-k="task" data-id="${x.id}" aria-label="Edit">✎</button><button class="x" data-a="del" data-k="tasks" data-id="${x.id}" aria-label="Delete">×</button></li>`)).join('')}</ul>`:'<p class="empty">Nothing here.</p>'}</div>`;
+}
+
+function vExams(){
+  const l=S.exams.slice().sort((a,b)=>a.date.localeCompare(b.date));
+  return `${sample()}<div class="head"><div><h1>Exams</h1><p class="sub">Countdowns with a syllabus checklist for each paper.</p></div></div>
+  <div class="card"><h3>Add an exam</h3><form class="frm" data-f="exam"><label class="w">Name<input name="name" required placeholder="e.g. Internal test 2: OS"></label><label>Subject<select name="sid">${subOpts('')}</select></label><label>Date<input type="date" name="date" value="${addDays(7)}" required></label><label class="n">Time<input type="time" name="time" value="10:00"></label><button class="btn">Add</button></form></div>
+  <div class="exams">${l.length?l.map(x=>{const n=daysTo(x.date),dn=x.topics.filter(t=>t.done).length,s=sub(x.sid);return `<div class="card" style="border-top:5px solid ${col(s.color)}"><h3>${esc(x.name)}<button class="x" data-a="del" data-k="exams" data-id="${x.id}" aria-label="Delete exam">×</button></h3>
+  <div style="display:flex;gap:12px;align-items:baseline"><div class="big ${n>=0&&n<=3?'r':''}" style="font-size:52px">${n<0?'Done':n}</div><div class="meta">${n<0?'':n===1?'day left':'days left'}<br>${fmtD(x.date)} · ${esc(x.time||'')}</div></div>
+  <div class="bar"><span style="width:${x.topics.length?dn/x.topics.length*100:0}%;background:${col(s.color)}"></span></div><div class="meta">${dn}/${x.topics.length} topics revised</div>
+  <ul class="list">${x.topics.map((t,i)=>`<li class="${t.done?'done':''}"><input type="checkbox" class="chk" data-a="topic" data-id="${x.id}" data-i="${i}" ${t.done?'checked':''} aria-label="Revised"><div class="grow"><b style="font-weight:500">${esc(t.t)}</b></div><button class="x" data-a="deltopic" data-id="${x.id}" data-i="${i}" aria-label="Remove topic">×</button></li>`).join('')}</ul>
+  <form class="frm" data-f="topic"><input type="hidden" name="id" value="${x.id}"><label class="w"><input name="t" placeholder="Add a topic" required aria-label="New topic"></label><button class="btn sm">Add</button></form></div>`}).join(''):'<p class="empty">No exams added.</p>'}</div>`;
+}
+
+function vMarks(){
+  if(!S.sems.length)S.sems.push({id:uid(),name:'Semester 1',courses:[]});
+  const cs=S.sems.find(s=>s.id===semSel)||S.sems[S.sems.length-1];semSel=cs.id;const cg=cgpa();
+  return `${sample()}<div class="head"><div><h1>Marks &amp; CGPA</h1><p class="sub">Credit-weighted SGPA and CGPA on a 10-point scale, plus internal test scores.</p></div><div style="text-align:right"><div class="big">${cg==null?'–':cg.toFixed(2)}</div><div class="meta">CGPA</div></div></div>
+  <div class="two"><div class="card"><h3>${esc(cs.name)} <span class="meta">SGPA ${sgpa(cs)==null?'–':sgpa(cs).toFixed(2)}</span></h3>
+  <div class="chips">${S.sems.map(s=>`<button class="${s.id===cs.id?'on':''}" data-a="sem" data-id="${s.id}">${esc(s.name.replace('Semester','Sem'))}</button>`).join('')}<button data-a="addsem">+ Semester</button></div>
+  <table><thead><tr><th>Course</th><th class="r">Credits</th><th class="r">Grade</th><th></th></tr></thead><tbody>${cs.courses.map(c=>`<tr><td>${esc(c.name)}</td><td class="r num">${esc(c.cr)}</td><td class="r">${(GR.find(g=>g[1]==c.gp)||['',c.gp])[0]} <span class="meta">(${esc(c.gp)})</span></td><td class="r"><button class="x" data-a="delcourse" data-id="${c.id}" aria-label="Delete">×</button></td></tr>`).join('')||'<tr><td colspan="4" class="empty">No courses yet. Add them as results come in.</td></tr>'}</tbody></table>
+  <form class="frm" data-f="course" style="margin-top:12px"><label class="w">Course<input name="name" required></label><label class="n">Credits<input type="number" name="cr" min="0" max="12" step="0.5" value="4" required></label><label class="n">Grade<select name="gp">${GR.map(g=>`<option value="${g[1]}">${g[0]} (${g[1]})</option>`).join('')}</select></label><button class="btn">Add</button></form>
+  ${S.sems.length>1?`<p style="margin:12px 0 0"><button class="lnk" data-a="delsem" data-id="${cs.id}">Delete ${esc(cs.name)}</button></p>`:''}</div>
+  <div><div class="card"><h3>SGPA by semester</h3>${S.sems.map(s=>{const g=sgpa(s);return `<div class="hrow"><span>${esc(s.name.replace('Semester','Sem'))}</span><div class="bar"><span style="width:${g?g*10:0}%"></span></div><span class="num">${g==null?'–':g.toFixed(2)}</span></div>`}).join('')}</div>
+  <div class="card"><h3>Internal tests</h3><table><thead><tr><th>Subject</th><th>Test</th><th class="r">Score</th><th></th></tr></thead><tbody>${S.tests.map(t=>{const p=t.max?t.got/t.max*100:0;return `<tr><td>${esc(sub(t.sid).short)}</td><td>${esc(t.name)}</td><td class="r num">${esc(t.got)}/${esc(t.max)} <span class="${p<50?'tag bad':'meta'}">${p.toFixed(0)}%</span></td><td class="r"><button class="x" data-a="del" data-k="tests" data-id="${t.id}" aria-label="Delete">×</button></td></tr>`}).join('')||'<tr><td colspan="4" class="empty">No tests yet.</td></tr>'}</tbody></table>
+  <form class="frm" data-f="test" style="margin-top:12px"><label>Subject<select name="sid">${subOpts('')}</select></label><label>Test<input name="name" value="Internal test 2" required></label><label class="n">Scored<input type="number" name="got" step="0.5" min="0" required></label><label class="n">Out of<input type="number" name="max" min="1" value="20" required></label><button class="btn">Add</button></form></div></div></div>`;
+}
+
+function weekMins(){let m=0;for(let i=0;i<7;i++)m+=minsOn(addDays(-i));return m}
+function streak(){let k=0,i=minsOn(today())?0:1;while(minsOn(addDays(-i))>0){k++;i++}return k}
+function vStudy(){
+  const T=S.timer,days=[...Array(7)].map((_,i)=>addDays(i-6)),mx=Math.max(30,...days.map(minsOn));
+  const bys=S.subjects.map(s=>({s,m:S.study.filter(x=>x.sid===s.id&&daysTo(x.date)>-30).reduce((a,b)=>a+ +b.min,0)})).filter(o=>o.m).sort((a,b)=>b.m-a.m),bm=Math.max(1,...bys.map(o=>o.m));
+  return `${sample()}<div class="head"><div><h1>Study timer</h1><p class="sub">Focus sessions log themselves when they finish. Keeps running if you switch tabs.</p></div></div>
+  <div class="two"><div class="card" style="text-align:center"><div class="meta" id="tmode">${T.mode==='focus'?'Focus':'Break'}</div>
+  <div class="ring"><svg viewBox="0 0 220 220"><circle cx="110" cy="110" r="96" fill="none" stroke="var(--line)" stroke-width="14"/><circle id="tring" cx="110" cy="110" r="96" fill="none" stroke="${T.mode==='focus'?'var(--blue)':'var(--red)'}" stroke-width="14" stroke-linecap="round" stroke-dasharray="603.19"/></svg><div class="in"><div class="clk num" id="tclock">25:00</div><div class="meta">${esc(sub(T.sid).name)}</div></div></div>
+  <div class="ctr">${T.endAt?'<button class="btn" data-a="tpause">Pause</button>':'<button class="btn" data-a="tstart">Start</button>'}<button class="btn ghost" data-a="treset">Reset</button><button class="btn ghost" data-a="tskip">Skip to ${T.mode==='focus'?'break':'focus'}</button></div>
+  <form class="frm" data-f="tset" style="justify-content:center"><label class="w" style="text-align:left">Studying<select name="sid" data-a="tsid">${subOpts(T.sid)}</select></label><label class="n" style="text-align:left">Focus min<input type="number" name="len" min="1" max="180" value="${esc(T.len)}"></label><label class="n" style="text-align:left">Break min<input type="number" name="brk" min="1" max="60" value="${esc(T.brk)}"></label><button class="btn ghost">Apply</button></form>
+  <div class="chips" style="justify-content:center;margin-top:12px">${[[25,5],[50,10],[90,15]].map(([a,b])=>`<button data-a="tpre" data-l="${a}" data-b="${b}" class="${T.len==a&&T.brk==b?'on':''}">${a}/${b}</button>`).join('')}</div></div>
+  <div><div class="card"><h3>Last 7 days <span class="meta">${hm(weekMins())} · ${streak()} day streak</span></h3>${days.map(d=>`<div class="hrow"><span>${pd(d).toLocaleDateString('en-IN',{weekday:'short'})}</span><div class="bar"><span style="width:${minsOn(d)/mx*100}%"></span></div><span class="num">${hm(minsOn(d))}</span></div>`).join('')}</div>
+  <div class="card"><h3>By subject, last 30 days</h3>${bys.length?bys.map(o=>`<div class="hrow" style="grid-template-columns:64px minmax(0,1fr) 64px"><span>${esc(o.s.short)}</span><div class="bar"><span style="width:${o.m/bm*100}%;background:${col(o.s.color)}"></span></div><span class="num">${hm(o.m)}</span></div>`).join(''):'<p class="empty">No sessions yet.</p>'}</div>
+  <div class="card"><h3>Log time manually</h3><form class="frm" data-f="study"><label class="n">Minutes<input type="number" name="min" min="1" required></label><label>Subject<select name="sid">${subOpts('')}</select></label><label>Date<input type="date" name="date" value="${today()}" required></label><button class="btn">Log</button></form>
+  <ul class="list">${S.study.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6).map(x=>`<li><div class="grow">${esc(sub(x.sid).short)} · ${hm(+x.min)}</div><span class="meta">${fmtD(x.date)}</span><button class="x" data-a="del" data-k="study" data-id="${x.id}" aria-label="Delete">×</button></li>`).join('')}</ul></div></div></div>`;
+}
+
+function vMoney(){
+  const months=[...new Set([today().slice(0,7),...S.exp.map(x=>x.date.slice(0,7))])].sort().reverse();
+  const l=S.exp.filter(x=>x.date.startsWith(em)).sort((a,b)=>b.date.localeCompare(a.date)),tot=l.reduce((a,b)=>a+ +b.amt,0),bud=+S.profile.budget||0;
+  const cats=CATS.map(c=>({c,m:l.filter(x=>x.cat===c).reduce((a,b)=>a+ +b.amt,0)})).filter(o=>o.m).sort((a,b)=>b.m-a.m),cm=Math.max(1,...cats.map(o=>o.m));
+  const mname=m=>pd(m+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  return `${sample()}<div class="head"><div><h1>Expenses</h1><p class="sub">Pocket money against a monthly budget (set in Setup).</p></div><label class="meta">Month <select data-a="em" style="width:auto">${months.map(m=>`<option value="${m}"${sel(m,em)}>${mname(m)}</option>`).join('')}</select></label></div>
+  <div class="two"><div><div class="card"><div style="display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap"><div class="big money ${bud&&tot>bud?'r':''}">${money(tot)}</div><div class="meta">spent in ${mname(em)}${bud?`<br>${tot<=bud?money(bud-tot)+' left of '+money(bud):money(tot-bud)+' over the '+money(bud)+' budget'}`:''}</div></div>${bud?`<div class="bar" style="height:14px;margin-top:14px"><span style="width:${Math.min(100,tot/bud*100)}%;background:${tot>bud?'var(--red)':'var(--blue)'}"></span></div>`:''}</div>
+  <div class="card"><h3>Add expense</h3><form class="frm" data-f="exp"><label class="n">Amount<input type="number" name="amt" min="0" step="0.01" required></label><label>Category<select name="cat">${CATS.map(c=>`<option>${c}</option>`).join('')}</select></label><label class="w">Note<input name="note" placeholder="e.g. Canteen lunch"></label><label>Date<input type="date" name="date" value="${today()}" required></label><button class="btn">Add</button></form></div>
+  <div class="card"><h3>Entries</h3>${l.length?`<ul class="list">${l.map(x=>`<li><div class="grow"><b>${esc(x.note||x.cat)}</b><div class="meta">${esc(x.cat)} · ${fmtD(x.date)}</div></div><span class="money">${money(x.amt)}</span><button class="x" data-a="del" data-k="exp" data-id="${x.id}" aria-label="Delete">×</button></li>`).join('')}</ul>`:'<p class="empty">No expenses this month.</p>'}</div></div>
+  <div class="card"><h3>By category</h3>${cats.length?cats.map(o=>`<div class="hrow" style="grid-template-columns:120px minmax(0,1fr) 72px"><span>${o.c}</span><div class="bar"><span style="width:${o.m/cm*100}%"></span></div><span class="num">${money(o.m)}</span></div>`).join(''):'<p class="empty">Nothing yet.</p>'}</div></div>`;
+}
+
+function vNotes(){
+  return `${sample()}<div class="head"><div><h1>Notes &amp; to-do</h1><p class="sub">Notes save as you type.</p></div></div>
+  <div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)"><div class="card"><h3>To-do <button class="lnk" data-a="clrtodo">Clear done</button></h3><form class="frm" data-f="todo"><label class="w"><input name="text" placeholder="Add a task" required aria-label="New to-do"></label><button class="btn">Add</button></form><ul class="list">${S.todos.map(todoLi).join('')||'<li class="empty">Nothing to do.</li>'}</ul></div>
+  <div><div class="frm" style="margin-bottom:14px"><label class="w"><input type="search" id="nq" placeholder="Search notes" value="${esc(nq)}" aria-label="Search notes"></label><label><select id="nsub" aria-label="Filter by subject"><option value="">All subjects</option>${S.subjects.map(s=>`<option value="${esc(s.id)}"${sel(s.id,nsub)}>${esc(s.name)}</option>`).join('')}</select></label><button class="btn" data-a="newnote">New note</button></div><div class="notes" id="nlist"></div></div></div>`;
+}
+function renderNotes(){const el=$('#nlist');if(!el)return;const q=nq.toLowerCase();
+  const l=S.notes.filter(n=>(!nsub||n.sid===nsub)&&(!q||(n.title+' '+n.body).toLowerCase().includes(q))).sort((a,b)=>b.upd-a.upd);
+  el.innerHTML=l.length?l.map(n=>{const s=sub(n.sid);return `<div class="note" style="--c:${col(s.color)}"><div style="display:flex;gap:6px;align-items:center"><select data-n="${n.id}" data-fld="sid" style="min-height:36px;padding:4px 8px;font-size:14px;width:auto" aria-label="Subject">${subOpts(n.sid)}</select><span class="grow"></span><button class="x" data-a="del" data-k="notes" data-id="${n.id}" aria-label="Delete note">×</button></div><input data-n="${n.id}" data-fld="title" value="${esc(n.title)}" placeholder="Title" aria-label="Title"><textarea data-n="${n.id}" data-fld="body" placeholder="Write here" aria-label="Note">${esc(n.body)}</textarea></div>`}).join(''):'<p class="empty">No notes match.</p>'}
+
+function vSetup(){
+  const p=S.profile,e=S.subjects.find(s=>s.id===ed.sub)||{color:'#1b412f'};
+  return `${sample()}<div class="head"><div><h1>Setup</h1><p class="sub">Your details, subjects and data. Everything you enter stays with you.</p></div></div>
+  <div class="two"><div><div class="card"><h3>Subjects</h3><ul class="list">${S.subjects.map(s=>`<li><span class="dot" style="background:${col(s.color)}"></span><div class="grow"><b>${esc(s.name)}</b> <span class="meta">${esc(s.short)}</span></div><button class="x" data-a="edit" data-k="sub" data-id="${esc(s.id)}" aria-label="Edit">✎</button><button class="x" data-a="del" data-k="subjects" data-id="${esc(s.id)}" aria-label="Delete">×</button></li>`).join('')||'<li class="empty">No subjects yet. Add each course you are taking this semester.</li>'}</ul>
+  <form class="frm" data-f="sub" style="margin-top:12px"><label class="w">${ed.sub?'Edit subject':'Subject name'}<input name="name" value="${esc(e.name||'')}" required placeholder="e.g. Computer Networks"></label><label class="n">Short<input name="short" value="${esc(e.short||'')}" required maxlength="8" placeholder="CN"></label><label class="n">Colour<input type="color" name="color" value="${col(e.color)}" style="padding:4px"></label><button class="btn">${ed.sub?'Save':'Add'}</button>${ed.sub?'<button type="button" class="btn ghost" data-a="cancel" data-k="sub">Cancel</button>':''}</form></div>
+  <div class="card"><h3>About you</h3><form class="frm" data-f="profile"><label class="w">Name<input name="name" value="${esc(p.name)}" placeholder="Your name"></label><label>Semester<input name="sem" value="${esc(p.sem)}" placeholder="e.g. Semester 5"></label><label class="n">Attendance target %<input type="number" name="target" min="50" max="95" value="${esc(p.target)}"></label><label class="n">Monthly budget<input type="number" name="budget" min="0" value="${esc(p.budget)}"></label><label class="n">Currency<input name="cur" maxlength="3" value="${esc(p.cur)}"></label><button class="btn">Save</button></form></div></div>
+  <div><div class="card"><h3>Your data</h3><p class="meta" style="margin-top:0">Status: <b id="sync2">${esc($('#sync').textContent)}</b>. When you're signed in with edit access, data follows your account across devices. Otherwise it lives in this browser, so copy a backup now and then.</p>
+  <div class="ctr" style="justify-content:flex-start"><button class="btn" data-a="copy">Copy backup</button><button class="btn ghost" data-a="fresh">Clear everything</button></div>
+  <form class="frm" data-f="restore"><label class="w">Restore from a backup<textarea name="json" id="bk" placeholder="Paste a backup here" required></textarea></label><button class="btn ghost">Restore</button></form></div>
+  <div class="card"><h3>Sharing with friends</h3><p class="meta" style="margin:0">Share this page's link. Each student who opens it starts with their own empty-or-sample tracker; nobody sees anyone else's data.</p></div></div></div>`;
+}
+
+const VIEWS={today:vToday,timetable:vTimetable,attendance:vAttendance,tasks:vTasks,exams:vExams,marks:vMarks,study:vStudy,money:vMoney,notes:vNotes,setup:vSetup};
+function render(){
+  $('#tabs').innerHTML=TABS.map(([k,n])=>`<a href="#${k}" class="${k===cur?'on':''}">${n}</a>`).join('');
+  $('#semlbl').textContent=[S.profile.name,S.profile.sem].filter(Boolean).join(' · ');
+  $('#view').innerHTML=(VIEWS[cur]||vToday)();
+  if(cur==='notes')renderNotes();tick();
+}
+function route(){const h=location.hash.slice(1);cur=VIEWS[h]?h:'today';ed={};editAtt=null;render();scrollTo(0,0)}
+
+/* ---------- timer ---------- */
+let actx=null;function unlock(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}}
+function beep(){try{if(!actx)return;[0,.25,.5].forEach(t=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(actx.destination);o.start(actx.currentTime+t);o.stop(actx.currentTime+t+.15)})}catch(e){}}
+function leftNow(){const T=S.timer;return T.endAt?Math.max(0,Math.round((T.endAt-Date.now())/1000)):T.left}
+function finish(log){const T=S.timer;if(T.mode==='focus'){if(log){S.study.push({id:uid(),date:today(),min:+T.len,sid:T.sid});toast(`Nice, ${T.len} minutes logged. Take a ${T.brk} minute break.`)}T.mode='break';T.left=T.brk*60}else{T.mode='focus';T.left=T.len*60;if(log)toast('Break over. Ready when you are.')}T.endAt=null;if(log)beep();commit()}
+function tick(){const T=S.timer;if(T.endAt&&Date.now()>=T.endAt){finish(true);return}
+  const l=leftNow(),tot=(T.mode==='focus'?T.len:T.brk)*60||1,c=$('#tclock'),r=$('#tring'),txt=pad(Math.floor(l/60))+':'+pad(l%60);
+  if(c)c.textContent=txt;if(r)r.style.strokeDashoffset=603.19*(1-l/tot);
+  document.title=T.endAt?`${txt} ${T.mode==='focus'?'Focus':'Break'} · Termbook`:'Termbook Student Tracker'}
+setInterval(tick,1000);
+
+/* ---------- actions ---------- */
+const LISTS={tt:'tt',tasks:'tasks',exams:'exams',tests:'tests',study:'study',exp:'exp',notes:'notes',subjects:'subjects'};
+function bump(sid,p,dir){const r=S.att[sid]||(S.att[sid]={a:0,t:0});r.t=Math.max(0,+r.t+dir);if(p==='p')r.a=Math.max(0,+r.a+dir);r.a=Math.min(r.a,r.t)}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-a]');if(!b||b.tagName==='SELECT')return;const a=b.dataset.a,id=b.dataset.id,T=S.timer;
+  switch(a){
+  case 'mark':{const c=S.tt.find(x=>x.id===id);if(!c)return;S.marked[today()+'|'+id]=b.dataset.p;bump(c.sid,b.dataset.p,1);commit();break}
+  case 'unmark':{const k=today()+'|'+id,c=S.tt.find(x=>x.id===id);if(c&&S.marked[k])bump(c.sid,S.marked[k],-1);delete S.marked[k];commit();break}
+  case 'att':checkpoint();bump(id,b.dataset.p,1);commit();toast(`Marked ${b.dataset.p==='p'?'present':'absent'} for ${sub(id).short}`,true);break;
+  case 'attedit':editAtt=editAtt===id?null:id;render();break;
+  case 'tdone':{const x=S.tasks.find(x=>x.id===id);if(x){x.done=!x.done;commit()}break}
+  case 'todo':{const x=S.todos.find(x=>x.id===id);if(x){x.done=!x.done;commit()}break}
+  case 'deltodo':checkpoint();S.todos=S.todos.filter(x=>x.id!==id);commit();toast('To-do deleted',true);break;
+  case 'clrtodo':checkpoint();S.todos=S.todos.filter(x=>!x.done);commit();toast('Cleared finished to-dos',true);break;
+  case 'edit':ed={[b.dataset.k]:id};render();scrollTo({top:0,behavior:'smooth'});break;
+  case 'cancel':ed={};render();break;
+  case 'del':{const k=LISTS[b.dataset.k];if(!k)return;checkpoint();S[k]=S[k].filter(x=>x.id!==id);if(k==='subjects')delete S.att[id];commit();toast('Deleted',true);break}
+  case 'tf':tf=id;render();break;
+  case 'topic':{const x=S.exams.find(x=>x.id===id);if(x){const t=x.topics[+b.dataset.i];t.done=!t.done;commit()}break}
+  case 'deltopic':{const x=S.exams.find(x=>x.id===id);if(x){checkpoint();x.topics.splice(+b.dataset.i,1);commit();toast('Topic removed',true)}break}
+  case 'sem':semSel=id;render();break;
+  case 'addsem':{const s={id:uid(),name:'Semester '+(S.sems.length+1),courses:[]};S.sems.push(s);semSel=s.id;commit();break}
+  case 'delsem':checkpoint();S.sems=S.sems.filter(s=>s.id!==id);semSel=null;commit();toast('Semester deleted',true);break;
+  case 'delcourse':checkpoint();S.sems.forEach(s=>s.courses=s.courses.filter(c=>c.id!==id));commit();toast('Course deleted',true);break;
+  case 'tstart':unlock();T.endAt=Date.now()+leftNow()*1000;commit();break;
+  case 'tpause':T.left=leftNow();T.endAt=null;commit();break;
+  case 'treset':T.endAt=null;T.left=(T.mode==='focus'?T.len:T.brk)*60;commit();break;
+  case 'tskip':finish(false);break;
+  case 'tpre':T.len=+b.dataset.l;T.brk=+b.dataset.b;T.mode='focus';T.endAt=null;T.left=T.len*60;commit();break;
+  case 'newnote':{const n={id:uid(),sid:nsub,title:'',body:'',upd:Date.now()};S.notes.unshift(n);nq='';commit();const f=document.querySelector(`[data-n="${n.id}"][data-fld="title"]`);f&&f.focus();break}
+  case 'copy':{const j=JSON.stringify(S);const done=()=>toast('Backup copied. Paste it somewhere safe.');try{navigator.clipboard.writeText(j).then(done,()=>{$('#bk').value=j;$('#bk').select();toast('Select all and copy the text in the box')})}catch(e){$('#bk').value=j;toast('Select all and copy the text in the box')}break}
+  case 'fresh':if(!b.dataset.arm){b.dataset.arm=1;const o=b.textContent;b.textContent='Tap again to clear all data';setTimeout(()=>{b.textContent=o;delete b.dataset.arm},3500);break}
+    checkpoint();S=blank();S.updated=Date.now();localSave();cloudSave();location.hash='#setup';route();toast('All clear. Start by adding your subjects.',true);break;
+  case 'undo':if(undoSnap){S=fix(JSON.parse(undoSnap));undoSnap=null;commit();$('#toast').classList.remove('on')}break;
+  }
+});
+document.addEventListener('submit',ev=>{
+  const f=ev.target,k=f.dataset.f;if(!k)return;ev.preventDefault();const v=Object.fromEntries(new FormData(f));
+  switch(k){
+  case 'tt':if(v.end<=v.start){toast('End time must be after start time');return}
+    if(ed.tt){Object.assign(S.tt.find(x=>x.id===ed.tt),v)}else S.tt.push({id:uid(),...v});ed={};break;
+  case 'task':if(ed.task){Object.assign(S.tasks.find(x=>x.id===ed.task),v)}else S.tasks.push({id:uid(),...v,done:false});ed={};break;
+  case 'exam':S.exams.push({id:uid(),...v,topics:[]});break;
+  case 'topic':{const x=S.exams.find(x=>x.id===v.id);x&&x.topics.push({t:v.t,done:false});break}
+  case 'course':{const s=S.sems.find(s=>s.id===semSel);s&&s.courses.push({id:uid(),name:v.name,cr:+v.cr,gp:+v.gp});break}
+  case 'test':S.tests.push({id:uid(),sid:v.sid,name:v.name,got:+v.got,max:+v.max});break;
+  case 'study':S.study.push({id:uid(),date:v.date,min:+v.min,sid:v.sid});toast(`Logged ${hm(+v.min)}`);break;
+  case 'tset':{const T=S.timer;T.sid=v.sid;T.len=Math.max(1,+v.len||25);T.brk=Math.max(1,+v.brk||5);if(!T.endAt)T.left=(T.mode==='focus'?T.len:T.brk)*60;break}
+  case 'exp':S.exp.push({id:uid(),date:v.date,amt:+v.amt,cat:v.cat,note:v.note});em=v.date.slice(0,7);break;
+  case 'todo':S.todos.unshift({id:uid(),text:v.text,done:false});break;
+  case 'attedit':S.att[v.id]={a:Math.min(+v.a,+v.t),t:+v.t};editAtt=null;break;
+  case 'profile':Object.assign(S.profile,{name:v.name,sem:v.sem,target:Math.min(95,Math.max(50,+v.target||75)),budget:+v.budget||0,cur:v.cur||'₹'});toast('Saved');break;
+  case 'sub':if(ed.sub){Object.assign(S.subjects.find(s=>s.id===ed.sub),v)}else S.subjects.push({id:uid(),...v});ed={};break;
+  case 'restore':try{const o=JSON.parse(v.json);if(!o||!Array.isArray(o.subjects))throw 0;checkpoint();S=fix(o);toast('Backup restored',true)}catch(e){toast('That doesn’t look like a Termbook backup');return}break;
+  }
+  commit();
+});
+document.addEventListener('change',ev=>{const t=ev.target;
+  if(t.dataset.a==='tsid'){S.timer.sid=t.value;commit()}
+  else if(t.dataset.a==='em'){em=t.value;render()}
+  else if(t.id==='nsub'){nsub=t.value;renderNotes()}
+  else if(t.dataset.n&&t.tagName==='SELECT'){const n=S.notes.find(x=>x.id===t.dataset.n);if(n){n.sid=t.value;n.upd=Date.now();S.updated=Date.now();localSave();cloudSave();t.closest('.note').style.setProperty('--c',col(sub(n.sid).color))}}});
+let nt;document.addEventListener('input',ev=>{const t=ev.target;
+  if(t.id==='nq'){nq=t.value;renderNotes();return}
+  if(t.dataset.n&&t.tagName!=='SELECT'){const n=S.notes.find(x=>x.id===t.dataset.n);if(!n)return;n[t.dataset.fld]=t.value;n.upd=Date.now();clearTimeout(nt);nt=setTimeout(()=>{S.updated=Date.now();localSave();cloudSave()},500)}});
+addEventListener('hashchange',route);
+route();
+
+/* ---------- account sync (each signed-in student gets a private copy) ---------- */
+(async()=>{try{
+  if(!window.claude||!window.claude.use)return;
+  const [db,u]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);if(!db||!u)return;
+  const id=await u.id();if(!id)return;
+  ref=db.doc('data/users/'+id+'/termbook');
+  const snap=await Promise.race([ref.get(),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),10000))]);
+  const d=snap.exists?snap.data():null;cloudOn=true;
+  if(d&&d.json&&(+d.updated||0)>(+S.updated||0)){S=fix(JSON.parse(d.json));localSave();render();setSync('Synced to your account')}
+  else if(S.updated)flush();else setSync('Ready to sync to your account');
+}catch(e){}})();
+}
+</script>
+</body></html>
